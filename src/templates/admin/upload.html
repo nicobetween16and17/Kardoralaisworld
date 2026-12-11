@@ -1,0 +1,421 @@
+{% extends "base.html" %}
+{% from "admin/_macros.html" import langues, boutons %}
+{% block titre %}Admin{% endblock %}
+{% block page_class %}page-admin{% endblock %}
+
+{% block contenu %}
+  <p class="admin-link"><a href="{{ url_for('logout') }}">Déconnexion</a></p>
+
+  <div class="admin-vues" id="admin-vues" data-vue="upload">
+
+    <!-- ===== Vue 1 : Ajouter ===== -->
+    <div class="vue" id="vue-upload">
+      <div class="vue-contenu">
+        <section>
+          <h1>Ajouter</h1>
+          {% if request.args.get('ajoute') %}<p class="ok">✔ Ajouté</p>{% endif %}
+
+          <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data"
+                id="form-ajout" data-brouillon="ajout">
+            <label>Catégorie
+              <select name="table" id="categorie">
+                <option value="portefolio">Portefolio</option>
+                <option value="comission">Comission</option>
+                <option value="apropos">À propos</option>
+              </select>
+            </label>
+            <label>Image <input type="file" name="image" accept="image/*" required></label>
+
+            <fieldset data-table="portefolio">
+              {{ langues('titre', 'Titre') }}
+              <label>Date (facultatif) <input type="date" name="date_oeuvre"></label>
+              <label>Type de projet (facultatif) <input name="type_proj"></label>
+              {{ langues('desc', 'Description', textarea=True) }}
+            </fieldset>
+
+            <fieldset data-table="comission" hidden disabled>
+              {{ langues('titre', 'Titre') }}
+              <label>Prix brut (€) <input type="number" name="prix_brut" min="0" step="0.01"></label>
+            </fieldset>
+
+            <fieldset data-table="apropos" hidden disabled>
+              {{ langues('desc', 'Description', textarea=True) }}
+              <label>Page <input name="page"></label>
+            </fieldset>
+
+            <button type="submit">Envoyer</button>
+          </form>
+        </section>
+      </div>
+      <button type="button" class="vue-bouton" data-vers="upload"
+              aria-label="Revenir à Ajouter" title="Ajouter" hidden></button>
+    </div>
+
+    <!-- ===== Vue 2 : Modifier ===== -->
+    <div class="vue" id="vue-modif">
+      <div class="vue-contenu" inert>
+        <section>
+          <h2>Modifier</h2>
+
+          <div class="filtres">
+            <select id="filtre-table">
+              <option value="portefolio">Portefolio ({{ portefolio|length }})</option>
+              <option value="comission">Comission ({{ comission|length }})</option>
+              <option value="apropos">À propos ({{ apropos|length }})</option>
+            </select>
+            <input type="search" id="recherche" placeholder="Rechercher…" autocomplete="off">
+            <span id="compteur"></span>
+          </div>
+          <p id="aucun-resultat" hidden>Aucun résultat.</p>
+
+          <div class="carrousel">
+            <button type="button" class="fleche" id="prec" aria-label="Précédent">‹</button>
+
+            <div class="carrousel-piste">
+
+              {% for o in portefolio %}
+              {% set liste_contenus = contenus.get(o.id, []) %}
+              <div class="slide" id="portefolio-{{ o.id }}" data-table="portefolio" data-recherche="{{ o.recherche }}">
+                <div class="slide-image"><img src="{{ url_image('portefolio', o.image) }}" alt="" loading="lazy"></div>
+
+                <form method="post" action="{{ url_for('modify') }}" class="slide-form">
+                  <input type="hidden" name="table" value="portefolio">
+                  <input type="hidden" name="id" value="{{ o.id }}">
+                  {{ langues('titre', 'Titre', valeurs=o) }}
+                  <label>Date <input type="date" name="date_oeuvre" value="{{ o.date_oeuvre or '' }}"></label>
+                  <label>Type de projet <input name="type_proj" value="{{ o.type_proj or '' }}"></label>
+                  {{ langues('desc', 'Description', textarea=True, valeurs=o) }}
+                  {{ boutons() }}
+                </form>
+
+                <div class="slide-pied">
+                  <button type="button" class="btn-sous-menu" data-ouvre="contenus-{{ o.id }}">
+                    Contenus ({{ liste_contenus|length }}) ›
+                  </button>
+                </div>
+
+                <!-- Sous-menu niveau 1 : liste des contenus -->
+                <div class="sous-menu" id="contenus-{{ o.id }}" hidden>
+                  <header class="sous-menu-tete">
+                    <button type="button" class="retour" data-ferme aria-label="Retour">←</button>
+                    <h3>Contenus du projet</h3>
+                    <button type="button" class="btn-sous-menu" data-ouvre="contenu-ajout-{{ o.id }}">＋ Ajouter un contenu</button>
+                  </header>
+
+                  <div class="sous-menu-corps">
+                    {% for c in liste_contenus %}
+                    <form method="post" action="{{ url_for('modify') }}" class="ligne-contenu">
+                      <img src="{{ url_image('contenu', c.image) }}" alt="" loading="lazy">
+                      <input type="hidden" name="table" value="contenu">
+                      <input type="hidden" name="id" value="{{ c.id }}">
+                      <input type="hidden" name="portefolio_id" value="{{ o.id }}">
+                      <label>Lien <input name="lien" value="{{ c.lien or '' }}" placeholder="facultatif"></label>
+                      {{ langues('caption', 'Caption', textarea=True, valeurs=c) }}
+                      {{ boutons() }}
+                    </form>
+                    {% else %}
+                      <p>Aucun contenu pour le moment.</p>
+                    {% endfor %}
+                  </div>
+                </div>
+
+                <!-- Sous-menu niveau 2 : ajouter un contenu -->
+                <div class="sous-menu" id="contenu-ajout-{{ o.id }}" hidden>
+                  <header class="sous-menu-tete">
+                    <button type="button" class="retour" data-ferme aria-label="Retour">←</button>
+                    <h3>Ajouter un contenu</h3>
+                  </header>
+
+                  <form method="post" action="{{ url_for('upload') }}" enctype="multipart/form-data"
+                        class="form-contenu-ajout" data-brouillon="contenu-{{ o.id }}">
+                    <input type="hidden" name="table" value="contenu">
+                    <input type="hidden" name="portefolio_id" value="{{ o.id }}">
+                    <label>Image <input type="file" name="image" accept="image/*" required></label>
+                    <label>Lien (facultatif) <input name="lien"></label>
+                    {{ langues('caption', 'Caption', textarea=True) }}
+                    <button type="submit">Ajouter ce contenu</button>
+                  </form>
+                </div>
+              </div>
+              {% endfor %}
+
+              {% for o in comission %}
+              <div class="slide" id="comission-{{ o.id }}" data-table="comission" data-recherche="{{ o.recherche }}">
+                <div class="slide-image"><img src="{{ url_image('comission', o.image) }}" alt="" loading="lazy"></div>
+                <form method="post" action="{{ url_for('modify') }}" class="slide-form">
+                  <input type="hidden" name="table" value="comission">
+                  <input type="hidden" name="id" value="{{ o.id }}">
+                  {{ langues('titre', 'Titre', valeurs=o) }}
+                  <label>Prix brut (€)
+                    <input type="number" name="prix_brut" min="0" step="0.01" value="{{ o.prix_brut if o.prix_brut is not none }}">
+                  </label>
+                  {{ boutons() }}
+                </form>
+              </div>
+              {% endfor %}
+
+              {% for o in apropos %}
+              <div class="slide" id="apropos-{{ o.id }}" data-table="apropos" data-recherche="{{ o.recherche }}">
+                <div class="slide-image"><img src="{{ url_image('apropos', o.image) }}" alt="" loading="lazy"></div>
+                <form method="post" action="{{ url_for('modify') }}" class="slide-form">
+                  <input type="hidden" name="table" value="apropos">
+                  <input type="hidden" name="id" value="{{ o.id }}">
+                  {{ langues('desc', 'Description', textarea=True, valeurs=o) }}
+                  <label>Page <input name="page" value="{{ o.page or '' }}"></label>
+                  {{ boutons() }}
+                </form>
+              </div>
+              {% endfor %}
+
+            </div>
+
+            <button type="button" class="fleche" id="suiv" aria-label="Suivant">›</button>
+          </div>
+        </section>
+      </div>
+      <button type="button" class="vue-bouton" data-vers="modif"
+              aria-label="Aller à Modifier" title="Modifier"></button>
+    </div>
+
+  </div>
+    <!-- Éditeur plein écran des descriptions -->
+  <div class="editeur" id="editeur" role="dialog" aria-modal="true" aria-labelledby="editeur-titre" hidden>
+    <div class="editeur-fond"></div>
+    <div class="editeur-feuille">
+      <button type="button" class="editeur-croix" aria-label="Fermer"
+              title="Fermer (sauvegarde automatique)">×</button>
+      <h3 id="editeur-titre"></h3>
+      <textarea id="editeur-texte" aria-label="Texte"></textarea>
+    </div>
+  </div>
+
+  <script>
+    /* ===== 1. Brouillons : sauvegarde automatique dans le navigateur ===== */
+    const PREFIXE = 'brouillon:';
+    const DUREE_MAX = 7 * 24 * 3600 * 1000;     // un brouillon de plus de 7 jours est ignoré
+
+    const champsBrouillon = form =>
+      [...form.elements].filter(e => e.name && !['file', 'hidden', 'submit', 'button'].includes(e.type));
+
+    function sauverBrouillon(form) {
+      const valeurs = {};
+      champsBrouillon(form).forEach((e, i) => { valeurs[i + ':' + e.name] = e.value; });
+      try {
+        localStorage.setItem(PREFIXE + form.dataset.brouillon, JSON.stringify({ t: Date.now(), valeurs }));
+      } catch (_) {}
+    }
+
+    function restaurerBrouillon(form) {
+      const cle = PREFIXE + form.dataset.brouillon;
+      let brut = null;
+      try { brut = JSON.parse(localStorage.getItem(cle)); } catch (_) {}
+      if (!brut) return;
+      if (Date.now() - brut.t > DUREE_MAX) { localStorage.removeItem(cle); return; }
+
+      let restaure = false;
+      champsBrouillon(form).forEach((e, i) => {
+        const v = brut.valeurs[i + ':' + e.name];
+        if (v !== undefined && v !== e.value) { e.value = v; restaure = true; }
+      });
+      if (restaure) {
+        const note = document.createElement('p');
+        note.className = 'brouillon';
+        note.textContent = form.querySelector('input[type="file"]')
+          ? 'Brouillon restauré — choisis de nouveau l\u2019image.'
+          : 'Brouillon restauré.';
+        form.prepend(note);
+      }
+    }
+
+    // envoi réussi = le serveur a redirigé (l'URL porte ?ajoute, ?contenus ou #ancre) : on vide le brouillon
+    try {
+      const envoye = JSON.parse(sessionStorage.getItem('brouillon-envoye'));
+      sessionStorage.removeItem('brouillon-envoye');
+      if (envoye && Date.now() - envoye.t < 60000 && (location.search || location.hash)) {
+        localStorage.removeItem(PREFIXE + envoye.cle);
+      }
+    } catch (_) {}
+    document.querySelectorAll('form.slide-form, form.ligne-contenu').forEach(form => {
+      form.dataset.brouillon = 'modif-' + form.elements['table'].value + '-' + form.elements['id'].value;
+    });
+    document.querySelectorAll('form[data-brouillon]').forEach(form => {
+      restaurerBrouillon(form);
+      form.addEventListener('input', () => sauverBrouillon(form));
+      form.addEventListener('submit', () => {
+        try {
+          sessionStorage.setItem('brouillon-envoye', JSON.stringify({ cle: form.dataset.brouillon, t: Date.now() }));
+        } catch (_) {}
+      });
+    });
+        /* ===== 1 bis. Éditeur plein écran pour les descriptions ===== */
+    const editeur      = document.getElementById('editeur');
+    const editeurTitre = document.getElementById('editeur-titre');
+    const editeurTexte = document.getElementById('editeur-texte');
+    let boutonCourant = null;
+    let zonesBloquees = [];
+
+    const textareaDe = btn => btn.parentElement.querySelector('textarea');
+
+    // le faux champ affiche la première ligne du texte (ou une invite s'il est vide)
+    function majApercu(btn) {
+      const texte = textareaDe(btn).value.trim();
+      const mots = texte.split(/\s+/);
+      btn.querySelector('.faux-texte').textContent =
+        texte ? mots[0] + (mots.length > 1 ? '…' : '') : 'Écrire…';
+      btn.classList.toggle('vide', !texte);
+    }
+    document.querySelectorAll('.champ-faux').forEach(majApercu);    // après la restauration des brouillons
+
+    // recopie le texte dans le vrai champ et déclenche la sauvegarde du brouillon
+    function synchroniser() {
+      if (!boutonCourant) return;
+      const ta = textareaDe(boutonCourant);
+      if (ta.value === editeurTexte.value) return;
+      ta.value = editeurTexte.value;
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function ouvrirEditeur(btn) {
+      boutonCourant = btn;
+      editeurTitre.textContent = btn.dataset.titre;
+      editeurTexte.value = textareaDe(btn).value;
+      zonesBloquees = [...document.querySelectorAll('nav, footer, main > :not(#editeur)')];
+      zonesBloquees.forEach(z => { z.inert = true; });          // rien d'autre n'est cliquable
+      editeur.hidden = false;
+      editeurTexte.focus();
+      editeurTexte.setSelectionRange(editeurTexte.value.length, editeurTexte.value.length);
+    }
+
+    function fermerEditeur() {
+      synchroniser();                                            // sauvegarde automatique
+      majApercu(boutonCourant);
+      editeur.hidden = true;
+      zonesBloquees.forEach(z => { z.inert = false; });
+      boutonCourant.focus();
+      boutonCourant = null;
+    }
+
+    document.addEventListener('click', e => {
+      const btn = e.target.closest('.champ-faux');
+      if (btn) ouvrirEditeur(btn);
+    });
+    editeurTexte.addEventListener('input', synchroniser);        // sauvegarde aussi pendant la frappe
+    editeur.querySelector('.editeur-croix').addEventListener('click', fermerEditeur);
+    editeur.querySelector('.editeur-fond').addEventListener('click', fermerEditeur);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !editeur.hidden) {
+        e.stopImmediatePropagation();                            // évite que Échap ferme aussi un sous-menu
+        fermerEditeur();
+      }
+    }, true);
+    /* ===== 2. Formulaire d'ajout : les champs changent avec la catégorie ===== */
+    const categorie = document.getElementById('categorie');
+    const jeux = document.querySelectorAll('#form-ajout fieldset[data-table]');
+    function majFormulaire() {
+      jeux.forEach(f => {
+        const actif = f.dataset.table === categorie.value;
+        f.hidden = !actif;       // caché
+        f.disabled = !actif;     // ni envoyé ni validé
+      });
+    }
+    categorie.addEventListener('change', majFormulaire);
+    majFormulaire();
+
+    /* ===== 3. Carrousel : une œuvre à la fois, les flèches bouclent ===== */
+    const piste       = document.querySelector('.carrousel-piste');
+    const slides      = [...piste.querySelectorAll('.slide')];
+    const selectTable = document.getElementById('filtre-table');
+    const champ       = document.getElementById('recherche');
+    const compteur    = document.getElementById('compteur');
+    const vide        = document.getElementById('aucun-resultat');
+    const prec        = document.getElementById('prec');
+    const suiv        = document.getElementById('suiv');
+
+    const normaliser = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let liste = [];      // les slides qui correspondent au filtre
+    let index = 0;       // la slide affichée
+
+    function montrer(i) {
+      index = liste.length ? (i + liste.length) % liste.length : 0;   // -1 = dernière, dernière + 1 = première
+      slides.forEach(s => { s.hidden = s !== liste[index]; });
+      compteur.textContent = liste.length ? (index + 1) + ' / ' + liste.length : '';
+    }
+
+    function filtrer() {
+      const q = normaliser(champ.value.trim());
+      liste = slides.filter(s => s.dataset.table === selectTable.value
+                              && normaliser(s.dataset.recherche).includes(q));
+      vide.hidden = liste.length !== 0;
+      prec.disabled = suiv.disabled = liste.length < 2;
+      montrer(0);
+    }
+
+    champ.addEventListener('input', filtrer);
+    selectTable.addEventListener('change', filtrer);
+    prec.addEventListener('click', () => montrer(index - 1));
+    suiv.addEventListener('click', () => montrer(index + 1));
+
+    /* ===== 4. Sous-menus des contenus ===== */
+    function majSousMenus(slide) {
+      const ouverts = [...slide.querySelectorAll('.sous-menu:not([hidden])')];
+      slide.classList.toggle('sous-menu-ouvert', ouverts.length > 0);
+      ouverts.forEach((p, i) => p.classList.toggle('sous-cache', i < ouverts.length - 1));
+    }
+
+    document.addEventListener('click', e => {
+      const ouvre = e.target.closest('[data-ouvre]');
+      const ferme = e.target.closest('[data-ferme]');
+      if (ouvre) {
+        const panneau = document.getElementById(ouvre.dataset.ouvre);
+        panneau.hidden = false;
+        majSousMenus(panneau.closest('.slide'));
+        panneau.querySelector('.retour').focus();
+      } else if (ferme) {
+        const panneau = ferme.closest('.sous-menu');
+        panneau.hidden = true;
+        majSousMenus(panneau.closest('.slide'));
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      const actif = document.activeElement;
+      if (actif && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName)) { actif.blur(); return; }   // réduit un champ agrandi
+      const slide = document.querySelector('.slide:not([hidden])');
+      const ouverts = slide ? [...slide.querySelectorAll('.sous-menu:not([hidden])')] : [];
+      if (ouverts.length) {
+        ouverts[ouverts.length - 1].hidden = true;
+        majSousMenus(slide);
+      }
+    });
+
+    /* ===== 5. Deux vues : Ajouter / Modifier ===== */
+    const fenetre = document.getElementById('admin-vues');
+    function afficher(vue) {
+      fenetre.dataset.vue = vue;
+      document.querySelectorAll('.vue').forEach(p => {
+        const actif = p.id === 'vue-' + vue;
+        p.querySelector('.vue-contenu').inert = !actif;
+        p.querySelector('.vue-bouton').hidden = actif;
+      });
+    }
+    document.querySelectorAll('.vue-bouton').forEach(b =>
+      b.addEventListener('click', () => afficher(b.dataset.vers)));
+
+    /* après un envoi : bonne vue, bonne catégorie, bonne œuvre, contenus ouverts si besoin */
+    const m = location.hash.match(/^#(\w+)-(\d+)$/);
+    afficher(m ? 'modif' : 'upload');
+    if (m && [...selectTable.options].some(o => o.value === m[1])) selectTable.value = m[1];
+    filtrer();
+    if (m) {
+      const i = liste.findIndex(s => s.id === m[1] + '-' + m[2]);
+      if (i >= 0) {
+        montrer(i);
+        if (new URLSearchParams(location.search).has('contenus')) {
+          const panneau = liste[i].querySelector('[id^="contenus-"]');
+          if (panneau) { panneau.hidden = false; majSousMenus(liste[i]); }
+        }
+      }
+    }
+  </script>
+{% endblock %}

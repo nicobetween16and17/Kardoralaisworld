@@ -1,0 +1,29 @@
+{% macro langues(nom, etiquette, textarea=False, valeurs=None) %}
+  <div class="groupe-langues">
+    <span class="groupe-titre">{{ etiquette }}</span>
+    {% for code in ['fr', 'en', 'es'] %}
+      {% set champ = nom ~ '_' ~ code %}
+      {% set valeur = valeurs[champ] if valeurs and valeurs[champ] is not none else '' %}
+      {% if textarea %}
+        <div class="champ-texte">
+          <span>{{ code|upper }}</span>
+          <button type="button" class="champ-faux" data-titre="{{ etiquette }} ({{ code|upper }})"
+                  aria-haspopup="dialog"><span class="faux-texte"></span></button>
+          <textarea name="{{ champ }}" hidden>{{ valeur }}</textarea>
+        </div>
+      {% else %}
+        <label><span>{{ code|upper }}</span>
+          <input name="{{ champ }}" value="{{ valeur }}">
+        </label>
+      {% endif %}
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro boutons() %}
+  <div class="slide-actions">
+    <button type="submit">Enregistrer</button>
+    <button type="submit" formaction="{{ url_for('delete') }}"
+            onclick="return confirm('Supprimer définitivement ?');">Supprimer</button>
+  </div>
+{% endmacro %}

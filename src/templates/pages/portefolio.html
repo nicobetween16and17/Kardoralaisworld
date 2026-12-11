@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block titre %}Portefolio{% endblock %}
+{% block page_class %}page-portefolio{% endblock %}
+{% block contenu %}
+<div class="galerie">
+  {% for o in oeuvres %}
+    <figure>
+      <img src="{{ url_for('static', filename='images/portefolio' ~ o.fichier) }}"
+           alt="{{ o.titre_fr }}" loading="lazy">
+      <figcaption>{{ o.titre_fr }}</figcaption>
+    </figure>
+  {% endfor %}
+</div>
+{% endblock %}

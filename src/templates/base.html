@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}Mon site{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@1,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% block page_class %}{% endblock %}">
+  <nav>
+    <a href="{{ url_for('index') }}">Accueil</a>
+    <a href="{{ url_for('afficher_page', page='portefolio') }}">Portefolio</a>
+    <a href="{{ url_for('afficher_page', page='apropos') }}">À propos</a>
+    <a href="{{ url_for('afficher_page', page='comission') }}">Commission</a>
+    <a href="{{ url_for('afficher_page', page='contact') }}">Contact</a>
+  </nav>
+
+  <main>
+    {% block contenu %}{% endblock %}
+  </main>
+</body>
+
+<footer>
+    <a>Politique de confidentialité</a>
+    <a>Mentions légales</a>
+    <a>Politique de cookies</a>
+</footer>
+</html>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block page_class %}page-admin{% endblock %}
+
+{% block contenu %}
+  <h1>Connexion</h1>
+  {% if erreur %}<p>{{ erreur }}</p>{% endif %}
+  <form method="post">
+    <input type="password" name="mdp" placeholder="Mot de passe" required>
+    <button>Entrer</button>
+  </form>
+{% endblock %}
